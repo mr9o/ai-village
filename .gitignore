@@ -1,0 +1,9 @@
+node_modules/
+.env
+data/
+# Estratti conto della banca lasciati nella cartella (dati personali)
+lista_operazioni_*
+WhatsApp Image *
+*.log
+.DS_Store
+Thumbs.db

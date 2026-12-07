@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Spese della settimana</title>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --line: #334155; --text: #e2e8f0; --muted: #94a3b8;
+      --serie: #059669;   /* verde del pannello di Silas, contrasto >= 3:1 sulle schede */
+      --media: #cbd5e1;   /* segno della media */
+      --neg: #e5484d;     /* saldo negativo, sempre col segno − scritto */
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--card); flex-wrap: wrap; }
+    header h1 { font-size: 16px; margin: 0; }
+    a { color: #38bdf8; font-size: 14px; }
+    main { max-width: 1100px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .full { grid-column: 1 / -1; }
+    .card { background: var(--card); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+    h2 { font-size: 13px; margin: 0 0 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+    .meta { color: var(--muted); font-size: 12px; }
+    .tiles { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .tile .num { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 2px 0; }
+    .tile .sub { font-size: 12px; color: var(--muted); }
+    ul.oss { margin: 0; padding-left: 18px; line-height: 1.55; font-size: 14px; }
+    /* Colonne delle settimane */
+    .cols { position: relative; display: flex; align-items: flex-end; gap: 4px; height: 170px; border-bottom: 1px solid var(--line); }
+    .col { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; cursor: default; }
+    .col:hover { background: rgba(148,163,184,.08); }
+    .col div { width: 100%; max-width: 34px; background: var(--serie); border-radius: 4px 4px 0 0; }
+    .col.vecchia div { opacity: .45; }
+    .col.nodati div { background: transparent; }
+    .avg { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--media); pointer-events: none; }
+    .avg span { position: absolute; left: 0; top: -18px; font-size: 11px; color: var(--media); background: var(--card); padding: 0 4px; }
+    .xlab { display: flex; gap: 4px; margin-top: 4px; }
+    .xlab span { flex: 1; min-width: 0; text-align: center; font-size: 10px; color: var(--muted); }
+    .xlab span.cur { color: var(--text); font-weight: 700; }
+    /* Barre orizzontali */
+    .row { display: grid; grid-template-columns: 8.5rem 1fr 5.5rem; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; }
+    .row:hover { background: rgba(148,163,184,.08); }
+    .row .lab { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row .val { text-align: right; font-variant-numeric: tabular-nums; }
+    .track { position: relative; height: 12px; }
+    .track .bar { height: 100%; background: var(--serie); border-radius: 0 4px 4px 0; }
+    .track .tick { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--media); }
+    .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; border-radius: 2px; }
+    /* Saldo dei mesi: barre attorno allo zero */
+    .div { display: grid; grid-template-columns: 4rem 1fr 1fr 5.5rem; align-items: center; gap: 0; font-size: 13px; padding: 3px 0; }
+    .div:hover { background: rgba(148,163,184,.08); }
+    .div .l { display: flex; justify-content: flex-end; border-right: 1px solid var(--media); height: 14px; }
+    .div .r { display: flex; height: 14px; }
+    .div .l div { background: var(--neg); border-radius: 4px 0 0 4px; }
+    .div .r div { background: var(--serie); border-radius: 0 4px 4px 0; }
+    .div .val { text-align: right; font-variant-numeric: tabular-nums; }
+    details { font-size: 13px; }
+    table { border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
+    th, td { border-bottom: 1px solid var(--line); padding: 4px 10px; text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    #tip { position: fixed; pointer-events: none; background: #020617; border: 1px solid var(--line); color: var(--text); font-size: 12px; padding: 5px 8px; border-radius: 6px; display: none; z-index: 10; max-width: 260px; }
+    button.tile { font: inherit; color: inherit; text-align: left; border: 1px solid transparent; }
+    .cliccabile { cursor: pointer; }
+    .cliccabile:hover, .cliccabile:focus-visible { border-color: var(--serie); outline: none; }
+    dialog { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; width: min(560px, calc(100vw - 32px)); }
+    dialog::backdrop { background: rgba(2, 6, 23, .7); }
+    .dlg-testa { display: flex; justify-content: space-between; align-items: center; }
+    .dlg-testa h2 { margin: 0; }
+    .dlg-testa button { background: none; border: 0; color: var(--muted); font-size: 16px; cursor: pointer; padding: 4px 8px; }
+    table.lista { width: 100%; font-size: 13px; margin: 10px 0; }
+    .empty { color: var(--muted); font-style: italic; font-size: 13px; }
+    @media (max-width: 760px) {
+      main { grid-template-columns: minmax(0, 1fr); padding: 12px 16px; }
+      .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .tile .num { font-size: 22px; }
+      .xlab span:nth-child(odd):not(.cur) { visibility: hidden; } /* una data sì e una no */
+      .xlab span.cur { text-align: right; white-space: nowrap; direction: rtl; }
+      .row { grid-template-columns: 6.5rem 1fr 4.8rem; font-size: 12px; }
+      .div { grid-template-columns: 3.2rem 1fr 1fr 4.8rem; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>💰 Spese della settimana — Silas Sterling</h1>
+    <span class="meta" id="quando"></span>
+    <a href="/">← Torna al villaggio</a>
+  </header>
+  <main id="main"><p class="empty full">Caricamento…</p></main>
+  <div id="tip"></div>
+  <dialog id="servizi" onclick="if (event.target === this) this.close()">
+    <div class="dlg-testa"><h2>📺 Abbonamenti attivi</h2><button type="button" onclick="this.closest('dialog').close()" aria-label="Chiudi">✕</button></div>
+    <div id="servizi-corpo"></div>
+    <p class="meta">Servizi pagati nella categoria "Abbonamenti" e non fermi; quelli forse disdetti sono nel pannello di Silas.</p>
+  </dialog>
+  <script>
+    const eur = (n, dec = 0) => `€${Number(n).toLocaleString('it-IT', { minimumFractionDigits: dec, maximumFractionDigits: dec })}`;
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const gg = (d, opt = { day: 'numeric', month: 'short' }) => new Date(`${d}T12:00:00`).toLocaleDateString('it-IT', opt);
+    const nomeMese = (m) => new Date(`${m}-01T12:00:00`).toLocaleDateString('it-IT', { month: 'short', year: '2-digit' });
+    const segno = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${eur(Math.abs(n))}`;
+
+    // Tooltip: ogni elemento con data-tip lo mostra al passaggio del mouse (o al tocco)
+    const tip = document.getElementById('tip');
+    document.addEventListener('pointermove', (e) => {
+      const el = e.target.closest('[data-tip]');
+      if (!el) { tip.style.display = 'none'; return; }
+      tip.textContent = el.dataset.tip;
+      tip.style.display = 'block';
+      tip.style.left = `${Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8)}px`;
+      tip.style.top = `${e.clientY + 14}px`;
+    });
+
+    function render(r) {
+      const main = document.getElementById('main');
+      if (r.stato === 'vuoto' || !r.settimana) {
+        main.innerHTML = '<p class="empty full">Nessun resoconto ancora: Silas lo prepara appena ci sono movimenti (poi ogni lunedì alle 8).</p>';
+        setTimeout(carica, 10000);
+        return;
+      }
+      const s = r.settimana;
+      const prossimo = new Date(`${s.a}T12:00:00`); prossimo.setDate(prossimo.getDate() + 8);
+      document.getElementById('quando').textContent =
+        `Dal ${gg(s.da)} al ${gg(s.a, { day: 'numeric', month: 'short', year: 'numeric' })} · aggiornato ${new Date(r.creato).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · prossimo lunedì ${gg(prossimo.toISOString().slice(0, 10))}`;
+
+      // Numeri principali
+      const diff = s.diffPerc === null ? 'nessuna settimana prima per il confronto'
+        : s.diffPerc === 0 ? 'come la media' : `${s.diffPerc > 0 ? '▲' : '▼'} ${Math.abs(s.diffPerc)}% ${s.diffPerc > 0 ? 'più' : 'meno'} della media`;
+      const ultimoMese = r.mesi[r.mesi.length - 1];
+      const tiles = `
+        <div class="card tile"><h2>Speso nella settimana</h2><div class="num">${eur(s.uscite)}</div><div class="sub">${s.movimenti} movimenti</div></div>
+        <div class="card tile"><h2>Rispetto al solito</h2><div class="num">${s.media === null ? '—' : eur(s.media)}</div><div class="sub">media di ${s.settimaneConfronto} settimane · ${diff}</div></div>
+        <button type="button" class="card tile cliccabile" onclick="document.getElementById('servizi').showModal()" title="Vedi gli abbonamenti attivi"><h2>Abbonamenti ›</h2><div class="num">${eur(r.servizi.alMese)}<span class="sub"> /mese</span></div><div class="sub">${r.servizi.attivi} servizi attivi, media su 12 mesi</div></button>
+        <div class="card tile"><h2>Saldo di ${ultimoMese ? nomeMese(ultimoMese.mese) : '—'}</h2><div class="num">${ultimoMese ? segno(ultimoMese.saldo) : '—'}</div><div class="sub">entrate meno uscite</div></div>`;
+
+      const oss = r.osservazioni?.length ? `<ul class="oss">${r.osservazioni.map(o => `<li>${esc(o)}</li>`).join('')}</ul>`
+        : `<p class="empty">${esc(r.stato === 'loading' ? 'Silas sta scrivendo le osservazioni…' : r.errore || 'Nessuna osservazione.')}</p>`;
+
+      // Uscite per settimana: colonne, l'ultima piena; linea tratteggiata = media
+      const maxW = Math.max(1, ...r.settimane.map(w => w.uscite), s.media || 0);
+      const cols = `
+        <div class="cols">
+          ${r.settimane.map((w, i) => `<div class="col ${i < r.settimane.length - 1 ? 'vecchia' : ''} ${w.conDati ? '' : 'nodati'}"
+            data-tip="Settimana dal ${gg(w.da)}: ${w.conDati ? eur(w.uscite, 2) : 'nessun dato'}"><div style="height:${w.conDati ? Math.max(1, w.uscite / maxW * 100) : 0}%"></div></div>`).join('')}
+          ${s.media !== null ? `<div class="avg" style="bottom:${s.media / maxW * 100}%"><span>media ${eur(s.media)}</span></div>` : ''}
+        </div>
+        <div class="xlab">${r.settimane.map((w, i) => `<span class="${i === r.settimane.length - 1 ? 'cur' : ''}">${gg(w.da, { day: 'numeric', month: 'numeric' })}</span>`).join('')}</div>`;
+      const tabella = `<details><summary class="meta">Vedi i numeri</summary><table><tr><th>Settimana dal</th><th>Uscite</th></tr>
+        ${r.settimane.filter(w => w.conDati).map(w => `<tr><td>${gg(w.da)}</td><td>${eur(w.uscite, 2)}</td></tr>`).join('')}</table></details>`;
+
+      // Categorie: barra = questa settimana, trattino = media settimanale
+      const maxC = Math.max(1, ...r.categorie.map(c => Math.max(c.settimana, c.media || 0)));
+      const categorie = r.categorie.length ? `
+        <div class="legend"><span><i style="background:var(--serie)"></i>questa settimana</span><span><i style="background:var(--media);width:3px"></i>media settimanale</span></div>
+        ${r.categorie.map(c => `<div class="row" data-tip="${esc(c.categoria)}: ${eur(c.settimana, 2)} questa settimana${c.media !== null ? `, di solito ${eur(c.media, 2)}` : ''}">
+          <span class="lab">${esc(c.categoria)}</span>
+          <div class="track"><div class="bar" style="width:${c.settimana / maxC * 100}%"></div>${c.media !== null ? `<div class="tick" style="left:${c.media / maxC * 100}%"></div>` : ''}</div>
+          <span class="val">${eur(c.settimana)}</span></div>`).join('')}` : '<p class="empty">Nessuna spesa.</p>';
+
+      const maxE = Math.max(1, ...r.esercenti.map(e => e.totale));
+      const esercenti = r.esercenti.length ? r.esercenti.map(e => `<div class="row" data-tip="${esc(e.esercente)}: ${eur(e.totale, 2)} in ${e.volte} ${e.volte === 1 ? 'volta' : 'volte'}">
+          <span class="lab">${esc(e.esercente)}</span><div class="track"><div class="bar" style="width:${e.totale / maxE * 100}%"></div></div>
+          <span class="val">${eur(e.totale)}</span></div>`).join('') : '<p class="empty">Nessuna spesa nella settimana.</p>';
+
+      // Saldo dei mesi: a sinistra dello zero in rosso (meno), a destra in verde (più), sempre col segno
+      const maxS = Math.max(1, ...r.mesi.map(m => Math.abs(m.saldo)));
+      const mesi = r.mesi.length ? r.mesi.map(m => `<div class="div" data-tip="${nomeMese(m.mese)}: entrate ${eur(m.entrate, 2)}, uscite ${eur(m.uscite, 2)}">
+          <span>${nomeMese(m.mese)}</span>
+          <div class="l">${m.saldo < 0 ? `<div style="width:${-m.saldo / maxS * 100}%"></div>` : ''}</div>
+          <div class="r">${m.saldo > 0 ? `<div style="width:${m.saldo / maxS * 100}%"></div>` : ''}</div>
+          <span class="val">${segno(m.saldo)}</span></div>`).join('') : '<p class="empty">Nessun mese intero ancora.</p>';
+
+      // Finestra con l'elenco degli abbonamenti attivi (si apre dalla scheda "Abbonamenti")
+      const elenco = r.servizi.elenco || [];
+      document.getElementById('servizi-corpo').innerHTML = elenco.length ? `<table class="lista">
+          <tr><th>Servizio</th><th>Ultimo addebito</th><th>Ogni</th><th>In 12 mesi</th></tr>
+          ${elenco.map(x => `<tr><td>${esc(x.esercente)}</td><td>${eur(x.importo, 2)} il ${gg(x.ultimo)}</td><td>${esc(x.periodo === 'da verificare' ? '—' : x.periodo.replace('mensile', 'mese').replace('trimestrale', '3 mesi').replace('annuale', 'anno'))}</td><td>${eur(x.speso12Mesi, 2)}</td></tr>`).join('')}
+        </table>` : '<p class="empty">L\'elenco arriva con il prossimo resoconto.</p>';
+
+      main.innerHTML = `
+        <div class="tiles full">${tiles}</div>
+        <section class="card full"><h2>🧮 Il commento di Silas</h2>${oss}</section>
+        <section class="card full"><h2>Uscite per settimana (ultime ${r.settimane.length})</h2>${cols}${tabella}</section>
+        <section class="card"><h2>Categorie: questa settimana e di solito</h2>${categorie}</section>
+        <section class="card"><h2>Dove hai speso di più</h2>${esercenti}</section>
+        <section class="card full"><h2>Entrate meno uscite, mese per mese</h2>${mesi}</section>`;
+      if (r.stato === 'loading') setTimeout(carica, 5000);
+    }
+
+    function carica() {
+      fetch('/api/finance/resoconto').then(r => r.json()).then(render)
+        .catch(() => { document.getElementById('main').innerHTML = '<p class="empty full">Server non raggiungibile.</p>'; });
+    }
+    carica();
+  </script>
+</body>
+</html>

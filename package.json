@@ -1,0 +1,27 @@
+{
+  "name": "ai-village",
+  "version": "1.0.0",
+  "description": "Un mondo vivo governato da agenti AI autonomi per la gestione della giornata",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js"
+  },
+  "keywords": [
+    "ai",
+    "village",
+    "simulation",
+    "agents",
+    "automation",
+    "phaser"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "exceljs": "^4.4.0",
+    "imap-simple": "^5.1.0",
+    "mailparser": "^3.14.5",
+    "node-fetch": "^2.7.0",
+    "ws": "^8.23.0"
+  }
+}
